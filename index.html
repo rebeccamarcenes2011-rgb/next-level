@@ -63,6 +63,7 @@ button.g{background:var(--bg);color:var(--mut);border:1px solid var(--bd);paddin
 <div class="tabs" id="tabs"></div>
 <div id="view"></div>
 
+<script>window.onerror=function(m,u,l){document.body.insertAdjacentHTML("afterbegin","<pre style=\"color:red;white-space:pre-wrap\">Erro: "+m+" (linha "+l+")</pre>")};</script>
 <script>
 const KEY="escola-game-v2";
 let S={ano:1,concluidos:[],items:[],tasks:[]};
@@ -77,7 +78,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
 const num=s=>{const n=parseFloat(String(s).replace(",","."));return isNaN(n)?null:n};
 const fmt=n=>(Math.round(n*100)/100).toString().replace(".",",");
-const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"\u0026amp;","<":"\u0026lt;",">":"\u0026gt;",'"':"\u0026quot;"}[c]));
 const done=i=>i.nota!==null&&i.nota!==undefined;
 const hit=i=>done(i)&&i.nota>=i.meta;
 const xpOf=i=>!done(i)?0:hit(i)?100+(i.nota>=i.vale?50:0):20;
@@ -123,44 +124,4 @@ function vMissoes(){
      <button class="g" style="margin-left:auto" onclick="delItem(${idx})">Excluir</button></div></div>`}).join(""):
    `<p class="mut" style="text-align:center">Nenhuma missão neste ano ainda.</p>`);
 }
-function addItem(){
-  const nome=$("nome").value.trim(),materia=$("mat").value.trim()||"Geral",vale=num($("vale").value),meta=num($("meta").value);
-  if(!nome||vale===null||meta===null||vale<=0||meta>vale)return;
-  S.items.push({nome,materia,vale,meta,nota:null,ano:S.ano});save();render();
-}
-function setNota(idx){const n=num($("n"+idx).value);if(n===null||n<0||n>S.items[idx].vale)return;S.items[idx].nota=n;save();render()}
-function delItem(idx){S.items.splice(idx,1);save();render()}
-
-const maxOf=t=>{const v=[t.a1m,t.a2m,t.nm].map(x=>num(x||""));return v.some(x=>x===null)?null:v.reduce((a,x)=>a+x,0)};
-const recN=t=>{const r=num(t.r||"");if(r===null)return null;const m=num(t.rm||"");return m?r*10/m:r};
-const prfOf=n=>{if(n===null)return null;const T=[[0,0],[0.1,0.1],[1,0.2],[2,0.3],[3,0.4],[4,0.5],[5,1],[6,1.5],[7,2],[8,2.5],[8.5,3],[9,3.5],[9.5,4]];let p=0;for(const[a,b]of T)if(n>=a)p=b;return p};
-function setRF(i,v){const n=num(v);S.mats[i].rf=(v.trim()===""||n===null||n<0||n>10)?"":String(n);save();render()}
-function recFinalHtml(m,idx,ma,prf,mf){
-  const res=mf===null?"":`<div class="top" style="margin-top:8px;align-items:center"><span class="mut">${fmt(ma)} + ${fmt(prf)} pts</span><span class="tag ${mf>=6-1e-9?"ok":"bad"}">Média final ${fmt(mf)} · ${mf>=6-1e-9?"Passou! 🎉":"Não passou!"}</span></div>`;
-  return `<div style="margin-top:12px;background:var(--bg);border-radius:12px;padding:10px"><b>Recuperação final</b><div class="mut">${ma===null?"Só vale quando os 3 trimestres estiverem completos e a média anual ficar abaixo de 6.":ma>=6-1e-9?"Não precisou: a média anual já é 6 ou mais.":"Média anual abaixo de 6. A nota de 0 a 10 vira 0 a 4 pontos, somados à média anual."}</div><div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span class="mut" style="flex:1">Rec. final (se precisou)</span><input inputmode="decimal" value="${esc(m.rf||"")}" placeholder="nota" onchange="setRF(${idx},this.value)" style="margin:0;width:68px;text-align:center;background:var(--card)"></div>${res}</div>`}
-const simples=t=>{const v=[t.a1,t.a2,t.n].map(x=>num(x||""));if(v.some(x=>x===null))return null;const s=v.reduce((a,x)=>a+x,0),r=recN(t);return r!==null?(s*3+r*7)/10:s};
-const EX={1:"Nota Diagnóstica",2:"Nota Fio Condutor",3:"Nota Diagnóstica"};
-/* Regras por ano. Ano 1 = regra atual. Anos 2 e 3 = provisórias (serão ajustadas). */
-const RULES={1:{extra:EX,media:simples,prov:false},2:{extra:EX,media:simples,prov:true},3:{extra:EX,media:simples,prov:true}};
-const ef=(t,ano)=>RULES[ano].media(t);
-function vBoletim(){
-  const R=RULES[S.ano];
-  const ms=S.mats.map((m,idx)=>({m,idx})).filter(o=>o.m.ano===S.ano);
-  let h=`<div class="card"><b>Nova matéria · ${NOMES[S.ano]}</b>
-   <input id="nm" placeholder="Ex.: Sociologia">
-   <button onclick="addMat()" style="width:100%">Adicionar matéria</button></div>`;
-  if(R.prov)h+=`<div class="mut" style="margin:0 4px 12px">⚠️ Regra de média provisória (média simples) para o ${NOMES[S.ano]}.</div>`;
-  if(!ms.length)h+=`<p class="mut" style="text-align:center">Adicione as matérias do ${NOMES[S.ano]} para montar o boletim.</p>`;
-  ms.forEach(({m,idx})=>{
-    const vals=[1,2,3].map(k=>ef(m.t[k],S.ano)).filter(x=>x!==null);
-    const an=vals.length?vals.reduce((a,x)=>a+x,0):null;const comp=vals.length===3;
-    const E=1e-9,ma=comp?an/3:null;const prf=ma!==null&&ma<6-E?prfOf(num(m.rf||"")):null;const mf=prf!==null?ma+prf:null;
-    const pass=comp&&(ma>=6-E||(mf!==null&&mf>=6-E));
-    const cls=an===null?"pend":comp?(pass?"ok":"bad"):(an>=18?"ok":"pend");
-    const verd=comp?fmt(ma)+(pass?" · Passou! 🎉":" · Não passou!"):"";
-    h+=`<div class="card"><b style="font-size:17px">${esc(m.nome)}</b>`;
-    [1,2,3].forEach(k=>{
-      const t=m.t[k],e=ef(t,S.ano);
-      const f=(key,l)=>`<div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span class="mut" style="flex:1">${l}</span><input inputmode="decimal" value="${esc(t[key]||"")}" placeholder="nota" onchange="setN(${idx},${k},'${key}',this.value)" style="margin:0;width:68px;text-align:center;background:var(--card)"><span class="mut">/</span><input inputmode="decimal" value="${esc(t[key+"m"]||"")}" placeholder="valor" onchange="setN(${idx},${k},'${key}m',this.value)" style="margin:0;width:68px;text-align:center;background:var(--card)"></div>`;
-      h+=`<div style="margin-top:12px;background:var(--bg);border-radius:12px;padding:10px"><b>${k}º tri</b>
-       <div style="margin-top:2px">${f("a1","Nota AV1")}${f("a2","Nota AV2")}${f("n",R.extra[k])}<div style="margin-top:10px;padding-top:2px;border-top:1px dashed var(--bd)">${f("r","Nota da recuperação (se precisou)")}</div></div>
+fu
